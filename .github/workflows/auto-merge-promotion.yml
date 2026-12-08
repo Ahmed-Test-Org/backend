@@ -1,0 +1,31 @@
+name: Auto-approve and merge promotion pull requests
+
+on:
+  pull_request:
+    branches: [qa, main, dev]
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    runs-on: ubuntu-latest
+    if: >
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (
+        (github.head_ref == 'dev' && github.base_ref == 'qa') ||
+        (github.head_ref == 'qa' && github.base_ref == 'main') ||
+        (github.head_ref == 'main' && github.base_ref == 'dev')
+      )
+    steps:
+      - name: Approve and enable auto-merge
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh pr review --approve "$PR_URL"
+          gh pr merge --auto --merge --match-head-commit "$HEAD_SHA" "$PR_URL"
